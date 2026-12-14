@@ -1,0 +1,132 @@
+
+services:
+  frontend:
+    build: ./frontend
+    container_name: simple-todo-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - auth-service
+      - task-service
+      - category-service
+    networks:
+      - todo-network
+
+  auth-service:
+    build: ./services/auth-service
+    container_name: simple-todo-auth
+    environment:
+      DATABASE_URL: /data/auth.db
+      RABBITMQ_URL: amqp://todo:todo_password@rabbitmq:5672/
+    volumes:
+      - auth-data:/data
+    ports:
+      - "8001:8000"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - todo-network
+
+  task-service:
+    build: ./services/task-service
+    container_name: simple-todo-tasks
+    environment:
+      DATABASE_URL: /data/tasks.db
+      RABBITMQ_URL: amqp://todo:todo_password@rabbitmq:5672/
+    volumes:
+      - task-data:/data
+    ports:
+      - "8002:8000"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - todo-network
+
+  category-service:
+    build: ./services/category-service
+    container_name: simple-todo-categories
+    environment:
+      DATABASE_URL: /data/categories.db
+      RABBITMQ_URL: amqp://todo:todo_password@rabbitmq:5672/
+    volumes:
+      - category-data:/data
+    ports:
+      - "8003:8000"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - todo-network
+
+  event-service:
+    build: ./services/event-service
+    container_name: simple-todo-events
+    environment:
+      RABBITMQ_URL: amqp://todo:todo_password@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - todo-network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: simple-todo-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: todo
+      RABBITMQ_DEFAULT_PASS: todo_password
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - todo-network
+
+  prometheus:
+    build: ./monitoring
+    container_name: simple-todo-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - prometheus-data:/prometheus
+    depends_on:
+      - auth-service
+      - task-service
+      - category-service
+    networks:
+      - todo-network
+
+  grafana:
+    build: ./monitoring/grafana
+    container_name: simple-todo-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin_password
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - todo-network
+
+volumes:
+  auth-data:
+  task-data:
+  category-data:
+  rabbitmq-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  todo-network:
+    driver: bridge
