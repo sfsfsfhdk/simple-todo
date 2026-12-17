@@ -9,6 +9,7 @@ services:
       - auth-service
       - task-service
       - category-service
+      - calendar-service
     networks:
       - todo-network
 
@@ -60,6 +61,22 @@ services:
     networks:
       - todo-network
 
+  calendar-service:
+    build: ./services/calendar-service
+    container_name: simple-todo-calendar
+    environment:
+      DATABASE_URL: /data/calendar.db
+      RABBITMQ_URL: amqp://todo:todo_password@rabbitmq:5672/
+    volumes:
+      - calendar-data:/data
+    ports:
+      - "8004:8000"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - todo-network
+
   event-service:
     build: ./services/event-service
     container_name: simple-todo-events
@@ -101,6 +118,7 @@ services:
       - auth-service
       - task-service
       - category-service
+      - calendar-service
     networks:
       - todo-network
 
@@ -123,6 +141,7 @@ volumes:
   auth-data:
   task-data:
   category-data:
+  calendar-data:
   rabbitmq-data:
   prometheus-data:
   grafana-data:

@@ -1,31 +1,331 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simple TODO</title>
+
   <style>
-    body { font-family: Arial, sans-serif; max-width: 760px; margin: 48px auto; padding: 0 18px; color: #222; }
-    h1 { margin-bottom: 8px; }
-    .note { color: #555; }
-    li { margin: 8px 0; }
-    code { background: #f1f1f1; padding: 2px 5px; }
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 35px auto;
+      padding: 0 18px;
+      color: #222;
+      background: #f5f7fb;
+    }
+
+    h1 {
+      margin-bottom: 5px;
+      color: #263b63;
+    }
+
+    .subtitle {
+      color: #666;
+      margin-bottom: 28px;
+    }
+
+    .card {
+      background: white;
+      padding: 22px;
+      margin-bottom: 22px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    }
+
+    h2 {
+      margin-top: 0;
+      color: #263b63;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      font-weight: bold;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      font-size: 15px;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 65px;
+    }
+
+    button {
+      border: none;
+      border-radius: 7px;
+      padding: 11px 17px;
+      margin-top: 14px;
+      cursor: pointer;
+      font-size: 14px;
+      background: #315da8;
+      color: white;
+    }
+
+    button:hover {
+      background: #24477f;
+    }
+
+    .delete-btn {
+      background: #c94b4b;
+      margin-left: 10px;
+      padding: 7px 12px;
+    }
+
+    .delete-btn:hover {
+      background: #a83232;
+    }
+
+    .export-btn {
+      display: inline-block;
+      text-decoration: none;
+      background: #23845b;
+      color: white;
+      padding: 11px 17px;
+      border-radius: 7px;
+      margin-top: 12px;
+    }
+
+    .event {
+      border-left: 4px solid #315da8;
+      background: #f5f7fb;
+      padding: 13px;
+      margin: 12px 0;
+      border-radius: 6px;
+    }
+
+    .event strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .event small {
+      color: #666;
+    }
+
+    .message {
+      margin-top: 12px;
+      color: #23845b;
+    }
+
+    .error {
+      color: #c62828;
+    }
+
+    a {
+      color: #315da8;
+    }
+
+    li {
+      margin: 9px 0;
+    }
   </style>
 </head>
+
 <body>
+
   <h1>Simple TODO</h1>
-  <p class="note">Інфраструктурна стартова сторінка. Функціональний інтерфейс буде додано під час реалізації сервісів.</p>
-  <h2>Сервіси</h2>
-  <ul>
-    <li><a href="http://localhost:8001/docs">Auth Service API</a></li>
-    <li><a href="http://localhost:8002/docs">Task Service API</a></li>
-    <li><a href="http://localhost:8003/docs">Category Service API</a></li>
-  </ul>
-  <h2>Моніторинг та брокер</h2>
-  <ul>
-    <li><a href="http://localhost:9090">Prometheus</a></li>
-    <li><a href="http://localhost:3000">Grafana</a></li>
-    <li><a href="http://localhost:15672">RabbitMQ Management</a></li>
-  </ul>
+  <p class="subtitle">
+    Персональний менеджер завдань і календар подій
+  </p>
+
+  <section class="card">
+    <h2>Мій календар</h2>
+
+    <form id="eventForm">
+      <label for="title">Назва події</label>
+      <input
+        id="title"
+        type="text"
+        placeholder="Наприклад, підготовка до іспиту"
+        required
+      >
+
+      <label for="description">Опис</label>
+      <textarea
+        id="description"
+        placeholder="Додаткова інформація"
+      ></textarea>
+
+      <label for="eventDate">Дата та час</label>
+      <input id="eventDate" type="datetime-local" required>
+
+      <button type="submit">Додати подію</button>
+    </form>
+
+    <p id="message" class="message"></p>
+  </section>
+
+  <section class="card">
+    <h2>Заплановані події</h2>
+
+    <button onclick="loadEvents()">Оновити список</button>
+
+    <div id="events">
+      Завантаження подій...
+    </div>
+
+    <a
+      class="export-btn"
+      href="http://localhost:8004/calendar/export.ics"
+      target="_blank"
+    >
+      Експортувати календар (.ics)
+    </a>
+  </section>
+
+  <section class="card">
+    <h2>Мікросервіси</h2>
+    <ul>
+      <li><a href="http://localhost:8001/docs" target="_blank">Auth Service API</a></li>
+      <li><a href="http://localhost:8002/docs" target="_blank">Task Service API</a></li>
+      <li><a href="http://localhost:8003/docs" target="_blank">Category Service API</a></li>
+      <li><a href="http://localhost:8004/docs" target="_blank">Calendar Service API</a></li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Моніторинг та брокер</h2>
+    <ul>
+      <li><a href="http://localhost:9090" target="_blank">Prometheus</a></li>
+      <li><a href="http://localhost:3000" target="_blank">Grafana</a></li>
+      <li><a href="http://localhost:15672" target="_blank">RabbitMQ Management</a></li>
+    </ul>
+  </section>
+
+  <script>
+    const API_URL = "http://localhost:8004";
+
+    const form = document.getElementById("eventForm");
+    const eventsContainer = document.getElementById("events");
+    const message = document.getElementById("message");
+
+    function showMessage(text, isError = false) {
+      message.textContent = text;
+      message.className = isError ? "message error" : "message";
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      })[char]);
+    }
+
+    async function loadEvents() {
+      eventsContainer.textContent = "Завантаження...";
+
+      try {
+        const response = await fetch(`${API_URL}/events`);
+
+        if (!response.ok) {
+          throw new Error("Не вдалося отримати події");
+        }
+
+        const events = await response.json();
+
+        if (events.length === 0) {
+          eventsContainer.textContent = "Поки що подій немає.";
+          return;
+        }
+
+        eventsContainer.innerHTML = events.map(event => `
+          <div class="event">
+            <strong>${escapeHTML(event.title)}</strong>
+            <div>${escapeHTML(event.description)}</div>
+            <small>
+              Дата: ${escapeHTML(
+                new Date(event.event_date).toLocaleString("uk-UA")
+              )}
+            </small>
+            <br>
+            <button
+              class="delete-btn"
+              onclick="deleteEvent(${Number(event.id)})"
+            >
+              Видалити
+            </button>
+          </div>
+        `).join("");
+
+      } catch (error) {
+        eventsContainer.textContent =
+          "Помилка завантаження. Перевір Calendar Service.";
+        showMessage(error.message, true);
+      }
+    }
+
+    form.addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      const eventData = {
+        title: document.getElementById("title").value.trim(),
+        description: document.getElementById("description").value.trim(),
+        event_date: document.getElementById("eventDate").value
+      };
+
+      try {
+        const response = await fetch(`${API_URL}/events`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(eventData)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.detail || "Помилка створення події");
+        }
+
+        form.reset();
+        showMessage("Подію успішно додано!");
+        await loadEvents();
+
+      } catch (error) {
+        showMessage(error.message, true);
+      }
+    });
+
+    async function deleteEvent(id) {
+      if (!confirm("Видалити цю подію?")) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/events/${id}`, {
+          method: "DELETE"
+        });
+
+        if (!response.ok) {
+          throw new Error("Не вдалося видалити подію");
+        }
+
+        showMessage("Подію видалено.");
+        await loadEvents();
+
+      } catch (error) {
+        showMessage(error.message, true);
+      }
+    }
+
+    loadEvents();
+  </script>
+
 </body>
 </html>

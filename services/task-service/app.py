@@ -1,3 +1,4 @@
+
 import os
 import sqlite3
 import hashlib
@@ -22,6 +23,7 @@ from fastapi.responses import Response
 
 # Налаштування
 DB_PATH = os.getenv("DATABASE_URL", "/data/tasks.db")
+
 SECRET_KEY = os.getenv(
     "SECRET_KEY",
     "simple-todo-pz3-secret-change-this"
@@ -33,6 +35,7 @@ RABBITMQ_URL = os.getenv(
 )
 
 EVENT_QUEUE = "task_events"
+CALENDAR_EVENT_QUEUE = "calendar_task_events"
 
 Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
 
@@ -41,7 +44,7 @@ logger = logging.getLogger("task-service")
 
 app = FastAPI(
     title="Simple TODO - Task Service",
-    version="2.0.0"
+    version="2.1.0"
 )
 
 requests_total = Counter(
@@ -75,7 +78,7 @@ with db() as conn:
     """)
 
 
-# Відправлення подій у RabbitMQ
+# Відправлення подій у дві черги RabbitMQ
 def publish_event(event_type: str, task: dict):
     event = {
         "event_type": event_type,
@@ -92,22 +95,31 @@ def publish_event(event_type: str, task: dict):
         connection = pika.BlockingConnection(parameters)
         channel = connection.channel()
 
-        channel.queue_declare(
-            queue=EVENT_QUEUE,
-            durable=True
-        )
+        queues = [
+            EVENT_QUEUE,
+            CALENDAR_EVENT_QUEUE
+        ]
 
-        channel.basic_publish(
-            exchange="",
-            routing_key=EVENT_QUEUE,
-            body=json.dumps(event, ensure_ascii=False),
-            properties=pika.BasicProperties(
-                delivery_mode=2,
-                content_type="application/json"
+        for queue_name in queues:
+            channel.queue_declare(
+                queue=queue_name,
+                durable=True
             )
-        )
 
-        logger.info("RabbitMQ event sent: %s", event_type)
+            channel.basic_publish(
+                exchange="",
+                routing_key=queue_name,
+                body=json.dumps(event, ensure_ascii=False),
+                properties=pika.BasicProperties(
+                    delivery_mode=2,
+                    content_type="application/json"
+                )
+            )
+
+        logger.info(
+            "RabbitMQ event sent: %s to both queues",
+            event_type
+        )
 
     except Exception as error:
         logger.error("RabbitMQ publish error: %s", error)
@@ -202,7 +214,7 @@ async def count_requests(request, call_next):
 def root():
     return {
         "service": "task-service",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "docs": "/docs"
     }
 
